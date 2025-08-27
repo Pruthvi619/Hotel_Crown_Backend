@@ -1,24 +1,24 @@
-import express from 'express';
-import pg from 'pg';
-import cors from 'cors';
+import express from "express";
+import pg from "pg";
+import cors from "cors";
+import dotenv from "dotenv";
+
+dotenv.config();
 
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 // PostgreSQL connection setup
 const pool = new pg.Pool({
-  user: 'postgres',
-  host: 'localhost',
-  database: 'postgres',
-  password: 'Pruthvi@2025',
-  port: 5432,
+  connectionString: process.env.DATABASE_URL || `postgresql://postgres:Pruthvi@2025@localhost:5432/postgres`,
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
 });
 
 app.use(cors());
 app.use(express.json());
 
 // 🔎 Check room availability
-app.post('/check-availability', async (req, res) => {
+app.post("/check-availability", async (req, res) => {
   const { checkin, checkout, roomType } = req.body;
 
   try {
@@ -36,13 +36,13 @@ app.post('/check-availability', async (req, res) => {
 
     res.json(result.rows);
   } catch (error) {
-    console.error('Error checking room availability:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    console.error("Error checking room availability:", error);
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
 // 🛎️ Book a room
-app.post('/book-room', async (req, res) => {
+app.post("/book-room", async (req, res) => {
   const { room_id, customer_name, checkin, checkout } = req.body;
 
   try {
@@ -63,26 +63,26 @@ app.post('/book-room', async (req, res) => {
       c_no = customerResult.rows[0].c_no;
     }
 
-    // Step 2: Get room class from room table
+    // Step 2: Get room class
     const roomResult = await pool.query(
       `SELECT r_class FROM hotelbooking.room WHERE r_no = $1`,
       [room_id]
     );
 
     if (roomResult.rows.length === 0) {
-      return res.status(400).json({ error: 'Invalid room number' });
+      return res.status(400).json({ error: "Invalid room number" });
     }
 
     const roomClass = roomResult.rows[0].r_class;
 
-    // Step 3: Get price from rates table
+    // Step 3: Get price
     const priceResult = await pool.query(
       `SELECT price FROM hotelbooking.rates WHERE r_class = $1`,
       [roomClass]
     );
 
     if (priceResult.rows.length === 0) {
-      return res.status(400).json({ error: 'Price not found for room class' });
+      return res.status(400).json({ error: "Price not found for room class" });
     }
 
     const price = priceResult.rows[0].price;
@@ -103,26 +103,25 @@ app.post('/book-room', async (req, res) => {
       [room_id, b_ref, checkin, checkout]
     );
 
-    res.status(200).json({ message: 'Room booked successfully', b_ref, price });
-
+    res.status(200).json({ message: "Room booked successfully", b_ref, price });
   } catch (error) {
-    console.error('Booking error:', error);
-    res.status(500).json({ error: 'Failed to book room' });
+    console.error("Booking error:", error);
+    res.status(500).json({ error: "Failed to book room" });
   }
 });
 
-// Fetch all rooms (optional)
-app.get('/rooms', async (req, res) => {
+// 🏨 Fetch all rooms
+app.get("/rooms", async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM hotelbooking.room');
+    const result = await pool.query("SELECT * FROM hotelbooking.room");
     res.json(result.rows);
   } catch (error) {
-    console.error('Database query error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    console.error("Database query error:", error);
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
 // Start the server
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`✅ Server running on http://localhost:${PORT}`);
 });
